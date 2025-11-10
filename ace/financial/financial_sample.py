@@ -1,31 +1,31 @@
 """
-Financial sample data structures for regime classification.
+Financial sample data structures for monthly return prediction.
 """
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 import json
 
 
 @dataclass
 class FinancialSample:
     """
-    Represents a financial time series sample with features and regime label.
+    Represents a financial time series sample with features and target return.
 
     Attributes:
         symbol: Stock ticker symbol (e.g., "AAPL", "MSFT")
-        timestamp: Time period identifier (e.g., "2024-01-15")
+        timestamp: Time period identifier (e.g., "2010-03-31")
         features: Dictionary of feature name -> value
-                 Keys are feature names (e.g., "rsi_14", "macd", "volume_ratio")
+                 Keys are feature names (e.g., "realized_volatility_20d", "priceEarningsRatio")
                  Values are the computed feature values
-        regime_label: Ground truth market regime (e.g., "bull", "bear", "sideways", "volatile")
+        target_return: Ground truth monthly return (e.g., 0.11374407582938384 for 11.37% return)
         metadata: Optional additional information (e.g., sector, market cap)
     """
 
     symbol: str
     timestamp: str
-    features: Dict[str, float]
-    regime_label: str
+    features: Dict[str, Union[float, List[float]]]
+    target_return: float
     metadata: Optional[Dict[str, any]] = field(default_factory=dict)
 
     def get_feature_names(self) -> List[str]:
@@ -50,7 +50,7 @@ class FinancialSample:
             "symbol": self.symbol,
             "timestamp": self.timestamp,
             "features": self.features,
-            "regime_label": self.regime_label,
+            "target_return": self.target_return,
             "metadata": self.metadata,
         }
 
@@ -61,13 +61,40 @@ class FinancialSample:
             symbol=data["symbol"],
             timestamp=data["timestamp"],
             features=data["features"],
-            regime_label=data["regime_label"],
+            target_return=data["target_return"],
             metadata=data.get("metadata", {}),
+        )
+
+    @classmethod
+    def from_json_data(cls, ticker: str, monthly_data: dict) -> "FinancialSample":
+        """
+        Create FinancialSample from JSON data format.
+
+        Args:
+            ticker: Stock ticker symbol
+            monthly_data: Dictionary with 'date' and feature fields
+
+        Returns:
+            FinancialSample instance
+        """
+        # Extract date and monthly_return
+        date = monthly_data.get("date")
+        target_return = monthly_data.get("monthly_return")
+
+        # All other fields are features
+        features = {k: v for k, v in monthly_data.items() if k not in ["date", "monthly_return"]}
+
+        return cls(
+            symbol=ticker,
+            timestamp=date,
+            features=features,
+            target_return=target_return,
+            metadata={}
         )
 
     def __repr__(self) -> str:
         feature_count = len(self.features)
-        return f"FinancialSample(symbol={self.symbol}, timestamp={self.timestamp}, features={feature_count}, regime={self.regime_label})"
+        return f"FinancialSample(symbol={self.symbol}, timestamp={self.timestamp}, features={feature_count}, target_return={self.target_return:.4f})"
 
 
 def format_features_as_text(features: Dict[str, float], max_decimals: int = 4) -> str:
